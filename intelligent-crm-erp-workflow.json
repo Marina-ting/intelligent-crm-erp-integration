@@ -1,0 +1,744 @@
+{
+  "name": "Intelligent CRM & ERP Integration",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "Kundenanfrage & Angebotsservice",
+        "formDescription": "Senden Sie uns Ihre Produktanfrage oder Angebotsanfrage. Unser intelligentes CRM-System verarbeitet Ihre Anfrage automatisch und bereitet die weitere Bearbeitung vor.\n\nDemonstrationsumgebung – bitte verwenden Sie ausschließlich fiktive Daten.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Unternehmen",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Ansprechpartner",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "E-Mail",
+              "fieldType": "email",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Anfrage",
+              "fieldType": "textarea",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.8,
+      "position": [
+        0,
+        0
+      ],
+      "id": "79355e71-1a4e-400b-84a3-cf139203f846",
+      "name": "On form submission",
+      "webhookId": "370968f2-6967-441f-9c1c-b4a510d48683"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "f7d1b930-863b-4bc1-b1dc-a5823c6810a2",
+              "name": "company",
+              "value": "={{ $json.Unternehmen.trim() }}",
+              "type": "string"
+            },
+            {
+              "id": "bee3853b-1ba8-4a8e-8e11-103ba4a10bb1",
+              "name": "contact_name",
+              "value": "={{ $json.Ansprechpartner.trim() }}",
+              "type": "string"
+            },
+            {
+              "id": "db17a0ed-b3be-4190-afc5-5a1d106a9c1a",
+              "name": "email",
+              "value": "={{ $json['E-Mail'].trim().toLowerCase() }}",
+              "type": "string"
+            },
+            {
+              "id": "36fd59da-ccbf-4dd8-b661-adb66151c88c",
+              "name": "inquiry",
+              "value": "={{ $json.Anfrage.trim() }}",
+              "type": "string"
+            },
+            {
+              "id": "efca0a28-be41-4c28-8ea0-11735887a1d4",
+              "name": "submitted_at",
+              "value": "={{ $json.submittedAt }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        224,
+        0
+      ],
+      "id": "c4b34163-100b-42a8-9a4e-aea292fdb656",
+      "name": "Normalize Customer Data"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "05bffe1e-d74e-4631-962b-ca67d913e1e8",
+              "leftValue": "={{ $json.company }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "474dc817-885c-4c83-98d7-5a91e3544166",
+              "leftValue": "={{ $json.contact_name }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "f0463ef2-d4dc-406a-9911-f155deb35448",
+              "leftValue": "={{ $json.email }}",
+              "rightValue": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$",
+              "operator": {
+                "type": "string",
+                "operation": "regex"
+              }
+            },
+            {
+              "id": "26b4bddd-b12f-4aab-8cc0-58d2a96c7d12",
+              "leftValue": "={{ $json.inquiry }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        448,
+        0
+      ],
+      "id": "22f511d1-0758-4bf7-bc2e-cd7d9dcf7b28",
+      "name": "Validate Customer Data"
+    },
+    {
+      "parameters": {
+        "errorMessage": "VALIDATION_ERROR: Customer inquiry rejected. Required fields are missing or the email format is invalid. No CRM or ERP operations performed."
+      },
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        672,
+        96
+      ],
+      "id": "e61654bd-fc9b-410c-a246-701eb0f8e02e",
+      "name": "Handle Invalid Customer Data"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "claude-haiku-5-5",
+          "mode": "list",
+          "cachedResultName": "Claude Haiku 5.5"
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.6,
+      "position": [
+        864,
+        64
+      ],
+      "id": "42398f62-5fb6-4d4e-a0d9-51a438a08cf8",
+      "name": "Anthropic Chat Model"
+    },
+    {
+      "parameters": {
+        "text": "={{ $json.inquiry }}",
+        "schemaType": "manual",
+        "inputSchema": "\n{\n  \"type\": \"object\",\n  \"properties\": {\n    \"article_number\": {\n      \"type\": \"string\",\n      \"description\": \"Explizit genannte Artikelnummer. Falls unbekannt oder mehrere Artikel genannt werden, leer lassen.\"\n    },\n    \"quantity\": {\n      \"type\": \"integer\",\n      \"minimum\": 0,\n      \"description\": \"Explizit genannte Bestellmenge für einen einzelnen Artikel. Falls nicht eindeutig bestimmbar, 0.\"\n    },\n    \"inquiry_type\": {\n      \"type\": \"string\",\n      \"enum\": [\n        \"quotation_request\",\n        \"product_inquiry\",\n        \"order_request\",\n        \"complaint\",\n        \"other\"\n      ],\n      \"description\": \"Kategorie der Kundenanfrage.\"\n    },\n    \"delivery_time_requested\": {\n      \"type\": \"boolean\",\n      \"description\": \"True, wenn nach Lieferzeit oder Liefertermin gefragt wird.\"\n    },\n    \"existing_customer_claimed\": {\n      \"type\": \"boolean\",\n      \"description\": \"True, wenn der Kunde ausdrücklich frühere Bestellungen oder eine bestehende Geschäftsbeziehung erwähnt.\"\n    },\n    \"priority\": {\n      \"type\": \"string\",\n      \"enum\": [\"low\", \"normal\", \"high\"],\n      \"description\": \"Normal als Standard. High nur bei ausdrücklich erkennbarer Dringlichkeit.\"\n    },\n    \"summary\": {\n      \"type\": \"string\",\n      \"description\": \"Kurze sachliche Zusammenfassung der Anfrage auf Deutsch.\"\n    },\n    \"recommended_action\": {\n      \"type\": \"string\",\n      \"enum\": [\n        \"prepare_quotation\",\n        \"check_availability\",\n        \"review_order\",\n        \"review_complaint\",\n        \"manual_review\"\n      ],\n      \"description\": \"Empfohlener nächster Bearbeitungsschritt. Bei unklaren oder mehreren Artikeln manual_review.\"\n    }\n  },\n  \"required\": [\n    \"article_number\",\n    \"quantity\",\n    \"inquiry_type\",\n    \"delivery_time_requested\",\n    \"existing_customer_claimed\",\n    \"priority\",\n    \"summary\",\n    \"recommended_action\"\n  ],\n  \"additionalProperties\": false\n}\n",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.informationExtractor",
+      "typeVersion": 1.2,
+      "position": [
+        672,
+        -96
+      ],
+      "id": "005efe22-5b5c-49ac-9728-db0216fb5a3f",
+      "name": "Analyze Customer Inquiry"
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "=\n{{ JSON.stringify({\n  ...$('Normalize Customer Data').item.json,\n  ...$json.output\n}) }}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1024,
+        -96
+      ],
+      "id": "0f77925d-a433-46ea-bf0c-c74b7fecb642",
+      "name": "Combine Customer and AI Data"
+    },
+    {
+      "parameters": {
+        "url": "https://api.pipedrive.com/api/v2/persons/search",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "pipedriveApi",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "term",
+              "value": "={{ $json.email }}"
+            },
+            {
+              "name": "fields",
+              "value": "email"
+            },
+            {
+              "name": "exact_match",
+              "value": "true"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1248,
+        -96
+      ],
+      "id": "f5aff770-d1a1-46db-a677-4822c82617c2",
+      "name": "Search CRM Contact"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "b412c347-738f-4258-9dc1-b742f865f099",
+              "leftValue": "={{ $json.data.items.length }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1472,
+        -96
+      ],
+      "id": "63d1728a-797c-46c9-b37a-42eefd520bbe",
+      "name": "Contact Exists?"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.pipedrive.com/api/v2/persons",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "pipedriveApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({\n  name: $('Combine Customer and AI Data').item.json.contact_name,\n  emails: [\n    {\n      value: $('Combine Customer and AI Data').item.json.email,\n      primary: true\n    }\n  ]\n}) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1696,
+        0
+      ],
+      "id": "b4f182bc-f967-4b58-9daf-9d51d96c50f3",
+      "name": "Create CRM Contact"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "7960fa8a-3ebf-41b5-8a0a-36f92e493fa0",
+              "name": "contact_id",
+              "value": "={{ $json.data.items[0].item.id }}",
+              "type": "number"
+            },
+            {
+              "id": "41a80b06-ee5d-4202-94b2-e7f574044d1f",
+              "name": "contact_status",
+              "value": "existing",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1696,
+        -192
+      ],
+      "id": "47e8ae13-ddd6-4471-abd4-f642dcaf36e8",
+      "name": "Use Existing Contact"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "0a0e2f4b-a17a-426c-bd6f-9726d5f15952",
+              "name": "contact_id",
+              "value": "={{ $json.data.id }}",
+              "type": "number"
+            },
+            {
+              "id": "e7f7eb0f-f591-4980-8485-621ee4be8de1",
+              "name": "contact_status",
+              "value": "created",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1920,
+        0
+      ],
+      "id": "c45c9666-b42e-47f7-8215-7c2c26fa5f62",
+      "name": "Use New Contact"
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "=\n{{ JSON.stringify({\n  ...$('Combine Customer and AI Data').item.json,\n  contact_id: $json.contact_id,\n  contact_status: $json.contact_status\n}) }}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        2144,
+        0
+      ],
+      "id": "5a23e2fb-d71a-4986-abd7-e7f754a16161",
+      "name": "Prepare CRM Data"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.pipedrive.com/api/v2/deals",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "pipedriveApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({\n  title: $json.company + \" - Anfrage \" + ($json.article_number || \"ohne Artikelnummer\"),\n  person_id: $json.contact_id,\n  currency: \"EUR\",\n  status: \"open\"\n}) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        2368,
+        0
+      ],
+      "id": "6c2d3693-7724-4cce-bf69-1bb110feaa0b",
+      "name": "Create CRM Deal"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.pipedrive.com/v1/notes",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "pipedriveApi",
+        "sendBody": true,
+        "specifyBody": "=json",
+        "bodyParameters": {
+          "parameters": [
+            {}
+          ]
+        },
+        "jsonBody": "={{ JSON.stringify({\n  deal_id: $json.data.id,\n  person_id: $json.data.person_id,\n  content: (() => {\n    const d = $('Prepare CRM Data').item.json;\n    const esc = v => String(v ?? 'Nicht angegeben')\n      .replace(/&/g, '&amp;')\n      .replace(/</g, '&lt;')\n      .replace(/>/g, '&gt;');\n\n    return [\n      '<h2>KI-gestützte Anfrageanalyse</h2>',\n      '<b>Unternehmen:</b> ' + esc(d.company),\n      '<b>Ansprechpartner:</b> ' + esc(d.contact_name),\n      '<b>Artikelnummer:</b> ' + esc(d.article_number),\n      '<b>Menge:</b> ' + esc(d.quantity),\n      '<b>Anfragetyp:</b> ' + esc(d.inquiry_type),\n      '<b>Lieferzeitanfrage:</b> ' + (d.delivery_time_requested ? 'Ja' : 'Nein'),\n      '<b>Kontaktstatus:</b> ' + esc(d.contact_status),\n      '<b>Priorität:</b> ' + esc(d.priority),\n      '<h3>Originalanfrage</h3>' + esc(d.inquiry),\n      '<h3>KI-Zusammenfassung</h3>' + esc(d.summary),\n      '<h3>Empfohlene Aktion</h3>' + esc(d.recommended_action),\n      '<hr><i>Automatisch erstellt durch Intelligent CRM &amp; ERP Integration</i>'\n    ].join('<br>');\n  })()\n}) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        2592,
+        0
+      ],
+      "id": "6d719ce9-f418-4db7-99a3-ccecab457509",
+      "name": "Create CRM Note"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "",
+          "mode": "list"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "article_number",
+              "keyValue": "={{ $('Prepare CRM Data').item.json.article_number }}"
+            }
+          ]
+        },
+        "limit": 1
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2816,
+        0
+      ],
+      "id": "e03934ad-2c21-4bbe-9465-3c59411c8bd3",
+      "name": "Search ERP Product",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst crm = $('Prepare CRM Data').first().json;\nconst erp = $input.first().json;\nconst deal = $('Create CRM Deal').first().json.data;\n\nconst quantity = Number(crm.quantity);\n\nconst result = {\n  ...crm,\n  deal_id: deal.id,\n  product_found: Boolean(erp.article_number),\n  product_name: erp.product_name ?? null,\n  product_active: erp.active ?? null,\n  requested_quantity: quantity,\n  stock_quantity: erp.stock_quantity ?? null,\n  unit_price: erp.unit_price ?? null,\n  currency: \"EUR\",\n  availability_status: null,\n  shortage_quantity: null,\n  estimated_delivery_days: null,\n  quotation_value: null,\n  erp_recommended_action: null\n};\n\n// Validate requested quantity\nif (!Number.isSafeInteger(quantity) || quantity <= 0) {\n  result.availability_status = \"invalid_quantity\";\n  result.erp_recommended_action = \"clarify_quantity\";\n}\n\n// Check whether the product exists\nelse if (!result.product_found) {\n  result.availability_status = \"product_not_found\";\n  result.erp_recommended_action = \"verify_article_number\";\n}\n\n// Check whether the product is active\nelse if (erp.active !== true) {\n  result.availability_status = \"product_inactive\";\n  result.erp_recommended_action = \"check_alternative_product\";\n}\n\n// Validate ERP master data\nelse if (\n  !Number.isSafeInteger(erp.stock_quantity) ||\n  erp.stock_quantity < 0 ||\n  !Number.isFinite(erp.unit_price) ||\n  erp.unit_price < 0 ||\n  !Number.isFinite(erp.delivery_days) ||\n  erp.delivery_days < 0 ||\n  !Number.isFinite(erp.replenishment_days) ||\n  erp.replenishment_days < 0\n) {\n  result.availability_status = \"invalid_erp_data\";\n  result.erp_recommended_action = \"review_product_master_data\";\n}\n\n// Calculate availability and quotation value\nelse {\n  result.shortage_quantity = Math.max(\n    0, quantity - erp.stock_quantity\n  );\n\n  result.quotation_value = Math.round(\n    quantity * erp.unit_price * 100\n  ) / 100;\n\n  if (erp.stock_quantity >= quantity) {\n    result.availability_status = \"fully_available\";\n    result.estimated_delivery_days = erp.delivery_days;\n    result.erp_recommended_action = \"prepare_quotation\";\n  }\n\n  else if (erp.stock_quantity > 0) {\n    result.availability_status = \"partially_available\";\n    result.estimated_delivery_days =\n      erp.replenishment_days + erp.delivery_days;\n    result.erp_recommended_action =\n      \"check_partial_delivery\";\n  }\n\n  else {\n    result.availability_status = \"out_of_stock\";\n    result.estimated_delivery_days =\n      erp.replenishment_days + erp.delivery_days;\n    result.erp_recommended_action =\n      \"check_replenishment\";\n  }\n}\n\nreturn [{ json: result }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3040,
+        0
+      ],
+      "id": "fe522ae6-6f47-4ab4-91b9-c7d468a5ef38",
+      "name": "Evaluate ERP Availability"
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ 'https://api.pipedrive.com/api/v2/deals/' + $json.deal_id }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "pipedriveApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "=\n{{ JSON.stringify({\n  ...(Number.isFinite($json.quotation_value)\n    ? { value: $json.quotation_value }\n    : {}),\n  currency: \"EUR\"\n}) }}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        3264,
+        0
+      ],
+      "id": "bb64c3e8-0209-4d5e-a446-208ef855b27c",
+      "name": "Update CRM Deal"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.pipedrive.com/v1/notes",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "pipedriveApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "=\n{{ JSON.stringify({\n  deal_id: $json.data.id,\n  person_id: $json.data.person_id,\n  content: (() => {\n    const d = $('Evaluate ERP Availability').item.json;\n\n    const statuses = {\n      fully_available: 'Vollständig verfügbar',\n      partially_available: 'Teilweise verfügbar',\n      out_of_stock: 'Nicht auf Lager',\n      product_not_found: 'Artikel nicht im ERP gefunden'\n    };\n\n    const actions = {\n      prepare_quotation: 'Angebot vorbereiten und Lieferzeit bestätigen',\n      check_partial_delivery: 'Teillieferung prüfen',\n      check_replenishment: 'Nachbeschaffung prüfen',\n      verify_article_number: 'Artikelnummer und Produktstammdaten prüfen'\n    };\n\n    const esc = v => String(v ?? 'Nicht verfügbar')\n      .replace(/&/g, '&amp;')\n      .replace(/</g, '&lt;')\n      .replace(/>/g, '&gt;');\n\n    const eur = v => v == null\n      ? 'Nicht verfügbar'\n      : Number(v).toLocaleString('de-AT', {\n          style: 'currency',\n          currency: 'EUR'\n        });\n\n    return [\n      '<h2>ERP-Verfügbarkeitsprüfung</h2>',\n      '<b>Artikelnummer:</b> ' + esc(d.article_number),\n      '<b>Produkt:</b> ' + esc(d.product_name),\n      '<b>Angefragte Menge:</b> ' + esc(d.requested_quantity),\n      '<b>Lagerbestand:</b> ' + esc(d.stock_quantity),\n      '<b>Einzelpreis:</b> ' + eur(d.unit_price),\n      '<b>Fehlmenge:</b> ' + esc(d.shortage_quantity),\n      '<b>Verfügbarkeit:</b> ' + esc(statuses[d.availability_status] ?? d.availability_status),\n      '<b>Voraussichtliche Lieferzeit (Tage):</b> ' + esc(d.estimated_delivery_days),\n      '<h3>Berechneter Angebotswert</h3>',\n      '<b>' + eur(d.quotation_value) + '</b>',\n      '<h3>Empfohlene Aktion</h3>',\n      esc(actions[d.erp_recommended_action] ?? d.erp_recommended_action),\n      '<hr><i>Automatisch erstellt durch Intelligent CRM &amp; ERP Integration – simulierte ERP-Daten.</i>'\n    ].join('<br>');\n  })()\n}) }}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        3488,
+        0
+      ],
+      "id": "02bdf71c-3f52-4401-b6df-a4a5dec6d664",
+      "name": "Create ERP Note"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.pipedrive.com/api/v2/activities",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "pipedriveApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({\n  subject: ({\n    fully_available: \"Angebot vorbereiten\",\n    partially_available: \"Teillieferung prüfen\",\n    out_of_stock: \"Nachbeschaffung prüfen\"\n  })[$('Evaluate ERP Availability').item.json.availability_status] || \"Artikel und Verfügbarkeit prüfen\",\n  type: \"task\",\n  deal_id: $json.data.deal_id,\n  participants: [\n    {\n      person_id: $json.data.person_id,\n      primary: true\n    }\n  ],\n  due_date: $now.plus({ days: 1 }).toISODate(),\n  done: false\n}) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        3712,
+        0
+      ],
+      "id": "7213706a-501a-4ea8-838f-224866092114",
+      "name": "Create CRM Activity"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "On form submission": {
+      "main": [
+        [
+          {
+            "node": "Normalize Customer Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Customer Data": {
+      "main": [
+        [
+          {
+            "node": "Validate Customer Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Customer Data": {
+      "main": [
+        [
+          {
+            "node": "Analyze Customer Inquiry",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Handle Invalid Customer Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Anthropic Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Analyze Customer Inquiry",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analyze Customer Inquiry": {
+      "main": [
+        [
+          {
+            "node": "Combine Customer and AI Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Combine Customer and AI Data": {
+      "main": [
+        [
+          {
+            "node": "Search CRM Contact",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search CRM Contact": {
+      "main": [
+        [
+          {
+            "node": "Contact Exists?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Contact Exists?": {
+      "main": [
+        [
+          {
+            "node": "Use Existing Contact",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Create CRM Contact",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create CRM Contact": {
+      "main": [
+        [
+          {
+            "node": "Use New Contact",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Use New Contact": {
+      "main": [
+        [
+          {
+            "node": "Prepare CRM Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Use Existing Contact": {
+      "main": [
+        [
+          {
+            "node": "Prepare CRM Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare CRM Data": {
+      "main": [
+        [
+          {
+            "node": "Create CRM Deal",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create CRM Deal": {
+      "main": [
+        [
+          {
+            "node": "Create CRM Note",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create CRM Note": {
+      "main": [
+        [
+          {
+            "node": "Search ERP Product",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search ERP Product": {
+      "main": [
+        [
+          {
+            "node": "Evaluate ERP Availability",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Evaluate ERP Availability": {
+      "main": [
+        [
+          {
+            "node": "Update CRM Deal",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update CRM Deal": {
+      "main": [
+        [
+          {
+            "node": "Create ERP Note",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create ERP Note": {
+      "main": [
+        [
+          {
+            "node": "Create CRM Activity",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "nodeGroups": [],
+  "tags": []
+}
